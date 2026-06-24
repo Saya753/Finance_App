@@ -89,7 +89,6 @@ def update_transaction(
         payload,
     )
 
-
 @transactions_router.delete(
     "/{transaction_id}",
     response_model=TransactionDeleteResponse,

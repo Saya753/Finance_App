@@ -56,7 +56,6 @@ export default function Transactions() {
 
   const handleDelete = async (id) => {
     if (!window.confirm("آیا از حذف این تراکنش مطمئن هستید؟")) return;
-
     await deleteTransaction(id);
     await loadData();
   };

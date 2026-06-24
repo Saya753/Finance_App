@@ -1,4 +1,6 @@
-from datetime import date, datetime
+from datetime import datetime
+from datetime import date as Date
+
 from decimal import Decimal
 from typing import Optional, List
 
@@ -10,15 +12,10 @@ from app.modules.transactions.models import TransactionType
 class TransactionCreate(BaseModel):
     title: str = Field(..., min_length=1, max_length=255)
     amount: Decimal = Field(..., gt=0)
-
     type: TransactionType
-
     category_id: Optional[int] = None
-
-    date: date
-
+    date: Date
     description: Optional[str] = None
-
     tag_ids: Optional[List[int]] = []
 
     @field_validator("description")
@@ -35,17 +32,17 @@ class TransactionCreate(BaseModel):
 
 class TransactionUpdate(BaseModel):
     title: Optional[str] = Field(None, min_length=1, max_length=255)
-
     amount: Optional[Decimal] = Field(None, gt=0)
-
     category_id: Optional[int] = None
-
-    date: Optional[date] = None
-
+    date: Optional[Date] = None
     description: Optional[str] = None
-
     tag_ids: Optional[List[int]] = None
-
+    @field_validator("date", mode="before")
+    @classmethod
+    def empty_str_to_none(cls, v):
+        if v == "" or v == "null":
+            return None
+        return v
 
 class TransactionTagMini(BaseModel):
 
@@ -64,7 +61,7 @@ class TransactionResponse(BaseModel):
     amount: Decimal
     type: TransactionType
     category_id: Optional[int]
-    date: date
+    date: Date
     description: Optional[str]
     tags: List[TransactionTagMini] = []
     created_at: datetime

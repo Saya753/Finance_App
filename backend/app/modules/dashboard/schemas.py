@@ -14,7 +14,7 @@ class DashboardSummary(BaseModel):
 
 class MonthlyTrendItem(BaseModel):
 
-    month: date
+    month: str
     income: Decimal
     expense: Decimal
 
