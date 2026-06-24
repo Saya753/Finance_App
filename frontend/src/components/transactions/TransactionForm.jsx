@@ -107,7 +107,7 @@ export default function TransactionForm({
       const payload = {
         title: form.title.trim(),
         amount: Number(form.amount),
-        category_id: form.category_id || null,
+        category_id: form.category_id ? Number(form.category_id) : null,
         description: form.description.trim() || null,
         date: form.transaction_date,
         type: form.type || initialValues?.type || "expense",

@@ -60,6 +60,10 @@ export default function Transactions() {
     await loadData();
   };
 
+  const handleEdit = (transaction) => {
+    setEditingTransaction(transaction);
+  };
+
   return (
     <div className="min-h-screen bg-[#F6F8FA]" dir="rtl">
       <Navbar user={user} onMenuClick={() => setSidebarOpen(true)} />
@@ -87,7 +91,8 @@ export default function Transactions() {
         ) : (
           <TransactionList
             transactions={transactions}
-            onEdit={setEditingTransaction}
+            categories={categories}
+            onEdit={handleEdit}
             onDelete={handleDelete}
           />
         )}

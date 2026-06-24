@@ -17,9 +17,39 @@ function formatDate(dateString) {
 
 export default function TransactionList({
   transactions = [],
+  categories = [],
   onEdit,
   onDelete,
 }) {
+  const getCategoryName = (transaction) => {
+    if (
+      transaction.category_name &&
+      transaction.category_name !== "بدون دسته"
+    ) {
+      return transaction.category_name;
+    }
+
+    if (transaction.category?.name) {
+      return transaction.category.name;
+    }
+
+    const categoryId =
+      transaction.category_id ??
+      transaction.categoryId ??
+      transaction.category?.id ??
+      null;
+
+    if (categoryId === null || categoryId === undefined) {
+      return "بدون دسته";
+    }
+
+    const foundCategory = categories.find(
+      (category) => String(category.id) === String(categoryId),
+    );
+
+    return foundCategory?.name || "بدون دسته";
+  };
+
   return (
     <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
       <h2 className="mb-5 text-lg font-black text-gray-900">لیست تراکنش‌ها</h2>
@@ -57,7 +87,7 @@ export default function TransactionList({
                     </td>
 
                     <td className="py-4 text-gray-500">
-                      {transaction.category_name || "بدون دسته"}
+                      {getCategoryName(transaction)}
                     </td>
 
                     <td className="py-4 font-black text-red-500">

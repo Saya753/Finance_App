@@ -16,11 +16,12 @@ const normalizeDescription = (value) => {
 
 const normalizeTransaction = (item) => {
   const transactionDate = item.transaction_date ?? item.date ?? "";
-
   return {
     ...item,
     transaction_date: transactionDate,
     date: transactionDate,
+    category_id: item.category_id ?? item.category?.id ?? null,
+    category_name: item.category_name ?? item.category?.name ?? "",
     description: item.description ?? "",
     created_at: item.created_at,
   };
