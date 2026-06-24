@@ -1,83 +1,33 @@
-from datetime import date, datetime
+from datetime import datetime
 from decimal import Decimal
-
-from sqlalchemy import Date, DateTime, ForeignKey, Index, Numeric, UniqueConstraint
+from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-
 from app.core.database import Base
 
-
-class Budget(Base):
-    __tablename__ = "budgets"
-
-    __table_args__ = (
-        UniqueConstraint(
-            "user_id",
-            "category_id",
-            "period_start",
-            "period_end",
-            name="uq_budget_user_cat_period",
-        ),
-        Index(
-            "ix_budget_user_period",
-            "user_id",
-            "period_start",
-            "period_end",
-        ),
-        Index(
-            "ix_budget_user_category",
-            "user_id",
-            "category_id",
-        ),
-    )
+class MonthlyBudget(Base):
+    __tablename__ = "monthly_budgets"
+    __table_args__ = (UniqueConstraint("user_id", "month", name="uq_user_month"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    month: Mapped[str] = mapped_column(String(7), index=True)  # Format: "YYYY-MM"
+    total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
 
-    user_id: Mapped[int] = mapped_column(
-        ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
+    # Relationships
+    allocations: Mapped[list["BudgetAllocation"]] = relationship(
+        "BudgetAllocation", back_populates="budget", cascade="all, delete-orphan"
     )
 
-    category_id: Mapped[int] = mapped_column(
-        ForeignKey("categories.id", ondelete="CASCADE"),
-        nullable=False,
-        index=True,
-    )
+class BudgetAllocation(Base):
+    __tablename__ = "budget_allocations"
+    __table_args__ = (UniqueConstraint("budget_id", "category_id", name="uq_budget_category"),)
 
-    amount_limit: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2),
-        nullable=False,
-    )
+    id: Mapped[int] = mapped_column(primary_key=True)
+    budget_id: Mapped[int] = mapped_column(ForeignKey("monthly_budgets.id", ondelete="CASCADE"))
+    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
 
-    period_start: Mapped[date] = mapped_column(
-        Date,
-        nullable=False,
-    )
-
-    period_end: Mapped[date] = mapped_column(
-        Date,
-        nullable=False,
-    )
-
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime,
-        default=datetime.utcnow,
-        nullable=False,
-    )
-
-    updated_at: Mapped[datetime | None] = mapped_column(
-        DateTime,
-        default=None,
-        onupdate=datetime.utcnow,
-    )
-
-    user = relationship(
-        "User",
-        back_populates="budgets",
-    )
-
-    category = relationship(
-        "Category",
-        back_populates="budgets",
-    )
+    # Relationships
+    budget: Mapped["MonthlyBudget"] = relationship("MonthlyBudget", back_populates="allocations")
+    category = relationship("Category") 

@@ -1,133 +1,40 @@
-from datetime import date
-from decimal import Decimal
-
-from sqlalchemy import func
 from sqlalchemy.orm import Session
-
-from app.modules.budget.models import Budget
+from app.modules.budget.models import MonthlyBudget, BudgetAllocation
 from app.modules.transactions.models import Transaction, TransactionType
-
+from sqlalchemy import func
 
 class BudgetRepository:
-
     def __init__(self, db: Session):
         self.db = db
 
-    def create(self, data: dict) -> Budget:
-
-        budget = Budget(**data)
-
+    def create_monthly_budget(self, user_id: int, month: str, total_amount: Decimal, items_data: list) -> MonthlyBudget:
+        budget = MonthlyBudget(user_id=user_id, month=month, total_amount=total_amount)
         self.db.add(budget)
+        self.db.flush() # دریافت ID برای آیتم‌ها
+        
+        for item in items_data:
+            allocation = BudgetAllocation(budget_id=budget.id, **item.model_dump())
+            self.db.add(allocation)
+            
         self.db.commit()
         self.db.refresh(budget)
-
         return budget
 
-    def get_by_id(self, budget_id: int) -> Budget | None:
+    def get_user_monthly_budget(self, user_id: int, month: str) -> MonthlyBudget | None:
+        return self.db.query(MonthlyBudget).filter_by(user_id=user_id, month=month).first()
 
-        return (
-            self.db.query(Budget)
-            .filter(Budget.id == budget_id)
-            .first()
-        )
-
-    def get_user_budget_by_id(
-        self,
-        user_id: int,
-        budget_id: int,
-    ) -> Budget | None:
-
-        return (
-            self.db.query(Budget)
-            .filter(
-                Budget.id == budget_id,
-                Budget.user_id == user_id,
-            )
-            .first()
-        )
-
-    def get_user_budgets(
-        self,
-        user_id: int,
-        skip: int = 0,
-        limit: int = 20,
-    ) -> tuple[list[Budget], int]:
-
-        query = self.db.query(Budget).filter(
-            Budget.user_id == user_id
-        )
-
-        total = query.count()
-
-        budgets = (
-            query.order_by(Budget.period_start.desc())
-            .offset(skip)
-            .limit(limit)
-            .all()
-        )
-
-        return budgets, total
-
-    def get_duplicate_budget(
-        self,
-        user_id: int,
-        category_id: int,
-        period_start: date,
-        period_end: date,
-        exclude_budget_id: int | None = None,
-    ) -> Budget | None:
-
-        query = self.db.query(Budget).filter(
-            Budget.user_id == user_id,
-            Budget.category_id == category_id,
-            Budget.period_start == period_start,
-            Budget.period_end == period_end,
-        )
-
-        if exclude_budget_id:
-            query = query.filter(Budget.id != exclude_budget_id)
-
-        return query.first()
-
-    def update(
-        self,
-        budget: Budget,
-        data: dict,
-    ) -> Budget:
-
-        for key, value in data.items():
-            setattr(budget, key, value)
-
-        self.db.commit()
-        self.db.refresh(budget)
-
-        return budget
-
-    def delete(self, budget: Budget) -> None:
-
+    def delete(self, budget: MonthlyBudget):
         self.db.delete(budget)
         self.db.commit()
 
-    def get_spent_amount(
-        self,
-        user_id: int,
-        category_id: int,
-        period_start: date,
-        period_end: date,
-    ) -> Decimal:
-
-        amount = (
-            self.db.query(
-                func.coalesce(func.sum(Transaction.amount), 0)
-            )
-            .filter(
-                Transaction.user_id == user_id,
-                Transaction.category_id == category_id,
-                Transaction.type == TransactionType.expense,
-                Transaction.date >= period_start,
-                Transaction.date <= period_end,
-            )
-            .scalar()
-        )
-
-        return Decimal(amount or 0)
+    def get_spent_by_category(self, user_id: int, month: str):
+        # این متد مجموع تراکنش‌ها را برای یک ماه خاص دسته‌بندی می‌کند
+        # ماه باید به صورت YYYY-MM به تاریخ‌های میلادی تبدیل شود
+        return self.db.query(
+            Transaction.category_id,
+            func.sum(Transaction.amount).label("spent")
+        ).filter(
+            Transaction.user_id == user_id,
+            Transaction.type == TransactionType.expense,
+            func.strftime("%Y-%m", Transaction.date) == month
+        ).group_by(Transaction.category_id).all()

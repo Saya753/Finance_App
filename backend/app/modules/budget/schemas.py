@@ -1,89 +1,32 @@
-from datetime import date, datetime
 from decimal import Decimal
-from typing import Optional
+from typing import List
+from pydantic import BaseModel, Field, model_validator, ConfigDict
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+class AllocationSchema(BaseModel):
+    category_id: int
+    amount: Decimal = Field(..., gt=0)
 
-
-class BudgetBase(BaseModel):
-
-    category_id: int = Field(..., gt=0)
-    amount_limit: Decimal = Field(..., gt=0)
-
-    period_start: date
-    period_end: date
-
-    @model_validator(mode="after")
-    def validate_period(self):
-
-        if self.period_end < self.period_start:
-            raise ValueError(
-                "period_end must be greater than or equal to period_start"
-            )
-
-        return self
-
-
-class BudgetCreate(BudgetBase):
-    pass
-
-
-class BudgetUpdate(BaseModel):
-
-    category_id: Optional[int] = Field(None, gt=0)
-    amount_limit: Optional[Decimal] = Field(None, gt=0)
-
-    period_start: Optional[date] = None
-    period_end: Optional[date] = None
+class MonthlyBudgetCreate(BaseModel):
+    month: str = Field(..., pattern=r"^\d{4}-(0[1-9]|1[0-2])$") # YYYY-MM
+    total_amount: Decimal = Field(..., gt=0)
+    items: List[AllocationSchema]
 
     @model_validator(mode="after")
-    def validate_period(self):
-
-        if (
-            self.period_start is not None
-            and self.period_end is not None
-            and self.period_end < self.period_start
-        ):
-            raise ValueError(
-                "period_end must be greater than or equal to period_start"
-            )
-
+    def validate_total(self):
+        total_items = sum(item.amount for item in self.items)
+        if total_items > self.total_amount:
+            raise ValueError("Sum of allocations cannot exceed total monthly budget")
         return self
 
-
-class BudgetResponse(BaseModel):
-
+class BudgetAllocationResponse(AllocationSchema):
+    id: int
+    category_id: int
+    amount: Decimal
     model_config = ConfigDict(from_attributes=True)
 
+class MonthlyBudgetResponse(BaseModel):
     id: int
-    user_id: int
-    category_id: int
-    amount_limit: Decimal
-    period_start: date
-    period_end: date
-    created_at: datetime
-    updated_at: Optional[datetime]
-
-
-class BudgetListResponse(BaseModel):
-
-    items: list[BudgetResponse]
-
-    total: int
-
-
-class BudgetUsageResponse(BaseModel):
-
-    budget_id: int
-    category_id: int
-
-    amount_limit: Decimal
-
-    spent_amount: Decimal
-
-    remaining_amount: Decimal
-
-    usage_percent: Decimal
-
-    period_start: date
-    period_end: date
+    month: str
+    total_amount: Decimal
+    items: List[BudgetAllocationResponse]
+    model_config = ConfigDict(from_attributes=True)
