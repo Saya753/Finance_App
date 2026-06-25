@@ -1,6 +1,4 @@
 import {
-  LineChart,
-  Line,
   XAxis,
   YAxis,
   CartesianGrid,
@@ -44,9 +42,14 @@ export default function BudgetComparisonChart({ data = [] }) {
                 border: "none",
                 boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1)",
               }}
+              // فرمت‌دهی به اعداد در Tooltip
+              formatter={(value, name) => [
+                `${Number(value || 0).toLocaleString("fa-IR")} تومان`,
+                name,
+              ]}
             />
             <Legend iconType="circle" />
-            {/* بودجه - خط تیره */}
+
             <Area
               type="monotone"
               dataKey="budget"
@@ -56,7 +59,6 @@ export default function BudgetComparisonChart({ data = [] }) {
               fillOpacity={1}
               fill="url(#colorBudget)"
             />
-            {/* خرج شده - خط قرمز */}
             <Area
               type="monotone"
               dataKey="spent"
@@ -65,7 +67,6 @@ export default function BudgetComparisonChart({ data = [] }) {
               strokeWidth={3}
               fill="transparent"
             />
-            {/* باقی‌مانده - خط سبز */}
             <Area
               type="monotone"
               dataKey="remaining"

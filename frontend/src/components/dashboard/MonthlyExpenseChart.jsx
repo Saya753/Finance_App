@@ -43,7 +43,11 @@ export default function MonthlyExpenseChart({ data = [] }) {
                 border: "none",
                 boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1)",
               }}
-              formatter={(val) => [`${val.toLocaleString()} تومان`, "مبلغ"]}
+              // استفاده از toLocaleString("fa-IR") برای نمایش اعداد فارسی
+              formatter={(val) => [
+                `${val.toLocaleString("fa-IR")} تومان`,
+                "مبلغ",
+              ]}
             />
             <Bar
               dataKey="expense"

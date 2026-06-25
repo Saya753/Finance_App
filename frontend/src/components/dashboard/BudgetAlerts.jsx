@@ -18,26 +18,36 @@ export default function BudgetAlerts({ alerts = [] }) {
         </div>
       ) : (
         <div className="space-y-3">
-          {alerts.map((alert, index) => (
-            <div
-              key={`${alert.category}-${index}`}
-              className="rounded-2xl border border-red-100 bg-red-50 p-4"
-            >
-              <div className="mb-2 flex items-center justify-between">
-                <h3 className="font-black text-red-700">⚠️ {alert.category}</h3>
-                <span className="text-sm font-bold text-red-600">
-                  اضافه‌خرج: {formatCurrency(alert.over_amount)}
-                </span>
-              </div>
+          {alerts.map((alert, index) => {
+            // محاسبه اضافه‌خرج در اینجا
+            const overAmount = Math.max(
+              0,
+              alert.spent_amount - alert.limit_amount,
+            );
 
-              <p className="text-sm text-red-700">{alert.message}</p>
+            return (
+              <div
+                key={`${alert.category_id}-${index}`}
+                className="rounded-2xl border border-red-100 bg-red-50 p-4"
+              >
+                <div className="mb-2 flex items-center justify-between">
+                  <h3 className="font-black text-red-700">
+                    ⚠️ {alert.category_name}
+                  </h3>
+                  <span className="text-sm font-bold text-red-600">
+                    اضافه‌خرج: {formatCurrency(overAmount)}
+                  </span>
+                </div>
 
-              <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-red-700">
-                <span>بودجه: {formatCurrency(alert.budget)}</span>
-                <span>خرج‌شده: {formatCurrency(alert.spent)}</span>
+                <p className="text-sm text-red-700">{alert.message}</p>
+
+                <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-red-700">
+                  <span>بودجه: {formatCurrency(alert.limit_amount)}</span>
+                  <span>خرج‌شده: {formatCurrency(alert.spent_amount)}</span>
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

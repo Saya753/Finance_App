@@ -21,13 +21,14 @@ export default function Dashboard() {
     }
   });
 
+  // 1. هماهنگ‌سازی کلیدهای state با سرویس dashboardAPI.js
   const [data, setData] = useState({
     summary: {},
-    monthlyTrend: [],
-    budgetComparison: [],
-    categorySpending: [],
-    budgetAlerts: [],
-    recentTransactions: [],
+    monthly_trends: [],
+    budget_comparison: [],
+    category_status: [],
+    budget_alerts: [],
+    recent_transactions: [],
   });
 
   const [loading, setLoading] = useState(true);
@@ -48,6 +49,7 @@ export default function Dashboard() {
         localStorage.setItem("user", JSON.stringify(profile));
       }
 
+      // 2. ست کردن مستقیم داده‌ها
       setData(dashboard);
     } catch (err) {
       console.error("DASHBOARD ERROR:", err);
@@ -82,19 +84,24 @@ export default function Dashboard() {
           </div>
         ) : (
           <div className="space-y-6">
+            {/* پاس دادن propها با نام‌های صحیح */}
             <SummaryCards summary={data.summary} />
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <MonthlyExpenseChart data={data.monthlyTrend} />
-              <BudgetComparisonChart data={data.budgetComparison} />
+              <MonthlyExpenseChart data={data.monthly_trends} />
+              <BudgetComparisonChart data={data.budget_comparison} />
             </div>
 
             <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-              <CategoryPieChart data={data.categorySpending} />
-              <BudgetAlerts alerts={data.budgetAlerts} />
+              <CategoryPieChart
+                data={data.category_status}
+                totalSpent={data.summary.total_spent} // پاس دادن مبلغ کل برای نمایش در هدر نمودار
+                monthName="ماه جاری"
+              />
+              <BudgetAlerts alerts={data.budget_alerts} />
             </div>
 
-            <RecentTransactions transactions={data.recentTransactions} />
+            <RecentTransactions transactions={data.recent_transactions} />
           </div>
         )}
       </main>

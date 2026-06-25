@@ -4,7 +4,7 @@ function formatCurrency(value) {
 
 function formatDate(value) {
   if (!value) return "-";
-
+  // استفاده از تاریخ استاندارد جاوا اسکریپت
   try {
     return new Date(value).toLocaleDateString("fa-IR");
   } catch {
@@ -34,12 +34,16 @@ export default function RecentTransactions({ transactions = [] }) {
               <div>
                 <p className="font-bold text-gray-800">{transaction.title}</p>
                 <p className="mt-1 text-xs text-gray-400">
-                  {transaction.category} -{" "}
-                  {formatDate(transaction.transaction_date)}
+                  {/* هماهنگ شده با سرویس */}
+                  {transaction.category_name} - {formatDate(transaction.date)}
                 </p>
               </div>
 
-              <p className="font-black text-red-500">
+              {/* رنگ داینامیک برای مبالغ (قرمز برای خرج، سبز برای درآمد) */}
+              <p
+                className={`font-black ${transaction.type === "expense" ? "text-red-500" : "text-emerald-500"}`}
+              >
+                {transaction.type === "expense" ? "-" : "+"}
                 {formatCurrency(transaction.amount)}
               </p>
             </div>
