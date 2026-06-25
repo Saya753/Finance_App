@@ -35,3 +35,7 @@ class BudgetService:
             raise HTTPException(status_code=404, detail="Budget not found")
         self.repository.delete_budget(budget)
         return {"detail": "Budget deleted successfully"}
+    
+    def get_budgets(self, user_id: int):
+        return self.repository.get_user_budgets(user_id)
+

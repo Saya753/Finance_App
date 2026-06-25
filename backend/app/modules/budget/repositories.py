@@ -43,3 +43,11 @@ class BudgetRepository:
     def delete_budget(self, budget: MonthlyBudget):
         self.db.delete(budget)
         self.db.commit()
+        
+    def get_user_budgets(self, user_id: int) -> list[MonthlyBudget]:
+        return (
+            self.db.query(MonthlyBudget)
+            .filter_by(user_id=user_id)
+            .order_by(MonthlyBudget.month.desc())
+            .all()
+        )

@@ -9,6 +9,7 @@ import { getCategories } from "../services/categoryAPI";
 import {
   createMonthlyBudget,
   getMonthlyBudget,
+  getMonthlyBudgets,
   updateMonthlyBudget,
   deleteMonthlyBudget,
 } from "../services/budgetAPI";
@@ -61,7 +62,7 @@ export default function Budgets() {
   const [user, setUser] = useState(null);
   const [categories, setCategories] = useState([]);
   const [budget, setBudget] = useState(null);
-
+  const [allBudgets, setAllBudgets] = useState([]);
   const [shYear, setShYear] = useState(1403);
   const [shMonth, setShMonth] = useState(2);
 
@@ -75,24 +76,39 @@ export default function Budgets() {
     setError("");
 
     try {
-      const [profile, categoryList, monthlyBudget] = await Promise.all([
-        getCurrentUser().catch(() => null),
-        getCategories().catch(() => []),
-        getMonthlyBudget(month).catch((err) => {
-          if (err.response?.status === 404) return null;
-          throw err;
-        }),
-      ]);
+      const [profile, categoryList, monthlyBudget, budgetList] =
+        await Promise.all([
+          getCurrentUser().catch(() => null),
+          getCategories().catch(() => []),
+          getMonthlyBudget(month).catch((err) => {
+            if (err.response?.status === 404) return null;
+            throw err;
+          }),
+          getMonthlyBudgets().catch(() => []),
+        ]);
 
       setUser(profile);
       setCategories(categoryList);
       setBudget(monthlyBudget);
+      setAllBudgets(budgetList);
     } catch (err) {
       console.error("Load Error:", err);
       setError("خطا در بارگذاری اطلاعات از سرور");
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleEditClick = (month) => {
+    const [year, monthNumber] = month.split("-");
+
+    setShYear(Number(year));
+    setShMonth(Number(monthNumber));
+
+    window.scrollTo({
+      top: 0,
+      behavior: "smooth",
+    });
   };
 
   useEffect(() => {
@@ -210,9 +226,10 @@ export default function Budgets() {
           </div>
         ) : (
           <BudgetList
-            budget={budget}
+            budgets={allBudgets}
             categories={categories}
             onDelete={handleDelete}
+            onEdit={handleEditClick}
           />
         )}
       </main>
