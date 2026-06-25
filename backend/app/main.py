@@ -5,11 +5,10 @@ from fastapi.openapi.utils import get_openapi
 
 from app.core.database import engine, Base
 
-# import models so SQLAlchemy knows them
 from app.modules.users.models import User
 from app.modules.category.models import Category
 from app.modules.transactions.models import Transaction
-from app.modules.budget.models import Budget
+from app.modules.budget.models import MonthlyBudget, BudgetAllocation
 from app.modules.tag.models import Tag
 from app.modules.auth.models import RefreshToken
 
@@ -32,7 +31,6 @@ app = FastAPI(
     description="Personal finance management API with budgets and roles.",
 )
 
-# ✅ ✅ ✅ اضافه کن این بخش را
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[

@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint
+from sqlalchemy import ForeignKey, Numeric, String, UniqueConstraint, Column, Integer, DateTime
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.core.database import Base
 
@@ -9,25 +9,26 @@ class MonthlyBudget(Base):
     __table_args__ = (UniqueConstraint("user_id", "month", name="uq_user_month"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     month: Mapped[str] = mapped_column(String(7), index=True)  # Format: "YYYY-MM"
     total_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
-    created_at: Mapped[datetime] = mapped_column(default=datetime.utcnow)
-
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
     # Relationships
-    allocations: Mapped[list["BudgetAllocation"]] = relationship(
-        "BudgetAllocation", back_populates="budget", cascade="all, delete-orphan"
-    )
+    user = relationship("User", back_populates="budgets") 
+    allocations = relationship("BudgetAllocation", back_populates="monthly_budget", cascade="all, delete-orphan")
 
 class BudgetAllocation(Base):
     __tablename__ = "budget_allocations"
     __table_args__ = (UniqueConstraint("budget_id", "category_id", name="uq_budget_category"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    budget_id: Mapped[int] = mapped_column(ForeignKey("monthly_budgets.id", ondelete="CASCADE"))
-    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    budget_id = Column(Integer, ForeignKey("monthly_budgets.id"), nullable=False)
+    category_id = Column(Integer, ForeignKey("categories.id"), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2))
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     # Relationships
-    budget: Mapped["MonthlyBudget"] = relationship("MonthlyBudget", back_populates="allocations")
-    category = relationship("Category") 
+    monthly_budget = relationship("MonthlyBudget", back_populates="allocations")
+    category = relationship("Category", back_populates="budget_allocations")

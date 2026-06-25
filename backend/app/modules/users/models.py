@@ -51,12 +51,8 @@ class User(Base):
         cascade="all, delete-orphan",
     )
 
-    budgets = relationship(
-        "Budget",
-        back_populates="user",
-        cascade="all, delete-orphan",
-    )
-
+    budgets = relationship("MonthlyBudget", back_populates="user", cascade="all, delete-orphan")
+    
     tags = relationship(
         "Tag",
         back_populates="user",

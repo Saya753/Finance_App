@@ -1,89 +1,100 @@
-function formatCurrency(value) {
-  return `${Number(value || 0).toLocaleString("fa-IR")} تومان`;
-}
+import { TrashIcon } from "@heroicons/react/24/outline";
 
-export default function BudgetList({ budgets = [], onEdit, onDelete }) {
+const months = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
+
+const formatShamsiMonth = (monthValue) => {
+  if (!monthValue || typeof monthValue !== "string") return "";
+
+  const [year, month] = monthValue.split("-");
+  const monthIndex = Number(month) - 1;
+
+  if (monthIndex < 0 || monthIndex > 11) return monthValue;
+
+  return `${months[monthIndex]} ${year}`;
+};
+
+export default function BudgetList({ budget, categories = [], onDelete }) {
+  if (!budget) return null;
+
+  const persianDate = formatShamsiMonth(budget.month);
+
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-      <h2 className="mb-5 text-lg font-black text-gray-900">لیست بودجه‌ها</h2>
+    <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+      <div className="flex justify-between items-center mb-6">
+        <h3 className="font-black text-gray-800">
+          وضعیت بودجه در <span className="text-emerald-600">{persianDate}</span>
+        </h3>
 
-      {budgets.length === 0 ? (
-        <div className="rounded-2xl bg-gray-50 p-6 text-center text-gray-400">
-          هنوز بودجه‌ای ثبت نشده است.
+        <div className="flex gap-2">
+          <button
+            onClick={() => onDelete(budget.id)}
+            className="p-2 text-red-500 hover:bg-red-50 rounded-xl transition-colors"
+            title="حذف بودجه این ماه"
+          >
+            <TrashIcon className="w-5 h-5" />
+          </button>
         </div>
-      ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[760px] text-right">
-            <thead>
-              <tr className="border-b border-gray-100 text-sm text-gray-500">
-                <th className="py-3">دسته‌بندی</th>
-                <th className="py-3">درآمد ماهانه</th>
-                <th className="py-3">بودجه</th>
-                <th className="py-3">خرج‌شده</th>
-                <th className="py-3">باقی‌مانده</th>
-                <th className="py-3">ماه / سال</th>
-                <th className="py-3">عملیات</th>
-              </tr>
-            </thead>
+      </div>
 
-            <tbody>
-              {budgets.map((budget) => {
-                const remaining =
-                  budget.remaining ||
-                  Number(budget.budget_amount || 0) - Number(budget.spent || 0);
-                const isOver = remaining < 0;
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {budget.items?.map((item) => {
+          const category = categories.find((c) => c.id === item.category);
+          const percent = Math.min((item.spent / item.amount) * 100, 100);
 
-                return (
-                  <tr
-                    key={budget.id}
-                    className="border-b border-gray-50 text-sm"
-                  >
-                    <td className="py-4 font-bold text-gray-800">
-                      {budget.category_name || "بدون دسته"}
-                    </td>
-                    <td className="py-4 text-gray-500">
-                      {formatCurrency(budget.income_amount)}
-                    </td>
-                    <td className="py-4 text-gray-500">
-                      {formatCurrency(budget.budget_amount)}
-                    </td>
-                    <td className="py-4 text-red-500">
-                      {formatCurrency(budget.spent)}
-                    </td>
-                    <td
-                      className={`py-4 font-black ${isOver ? "text-red-600" : "text-emerald-600"}`}
-                    >
-                      {formatCurrency(remaining)}
-                    </td>
-                    <td className="py-4 text-gray-500">
-                      {budget.month} / {budget.year}
-                    </td>
-                    <td className="py-4">
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => onEdit(budget)}
-                          className="rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-600"
-                        >
-                          ویرایش
-                        </button>
+          return (
+            <div
+              key={item.id}
+              className="p-4 rounded-2xl bg-gray-50 border border-gray-100"
+            >
+              <div className="flex justify-between items-start mb-3">
+                <div className="flex items-center gap-2">
+                  <span className="text-xl">{category?.icon || "📁"}</span>
+                  <span className="font-bold text-gray-700">
+                    {category?.name || "نامشخص"}
+                  </span>
+                </div>
+                <span
+                  className={`text-xs px-2 py-1 rounded-lg font-bold ${
+                    percent > 90
+                      ? "bg-red-100 text-red-600"
+                      : "bg-emerald-100 text-emerald-600"
+                  }`}
+                >
+                  {percent.toFixed(0)}%
+                </span>
+              </div>
 
-                        <button
-                          type="button"
-                          onClick={() => onDelete(budget.id)}
-                          className="rounded-xl bg-red-50 px-3 py-2 text-xs font-bold text-red-600"
-                        >
-                          حذف
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+              <div className="w-full bg-gray-200 h-2 rounded-full overflow-hidden">
+                <div
+                  className="h-full transition-all duration-500"
+                  style={{
+                    width: `${percent}%`,
+                    backgroundColor: category?.color || "#2AB893",
+                  }}
+                />
+              </div>
+
+              <div className="flex justify-between mt-2 text-[10px] md:text-xs text-gray-500 font-medium">
+                <span>مصرف: {Number(item.spent).toLocaleString()}</span>
+                <span>سقف: {Number(item.amount).toLocaleString()}</span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

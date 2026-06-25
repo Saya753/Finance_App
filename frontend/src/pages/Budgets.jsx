@@ -7,58 +7,135 @@ import BudgetList from "../components/budgets/BudgetList";
 import { getCurrentUser } from "../services/authAPI";
 import { getCategories } from "../services/categoryAPI";
 import {
-  createBudget,
-  deleteBudget,
-  getBudgets,
-  updateBudget,
+  createMonthlyBudget,
+  getMonthlyBudget,
+  updateMonthlyBudget,
+  deleteMonthlyBudget,
 } from "../services/budgetAPI";
+
+const months = [
+  "فروردین",
+  "اردیبهشت",
+  "خرداد",
+  "تیر",
+  "مرداد",
+  "شهریور",
+  "مهر",
+  "آبان",
+  "آذر",
+  "دی",
+  "بهمن",
+  "اسفند",
+];
+
+const years = [1402, 1403, 1404, 1405, 1406];
+
+const buildShamsiMonth = (year, month) =>
+  `${year}-${String(month).padStart(2, "0")}`;
+
+const normalizeErrorMessage = (err) => {
+  const detail = err?.response?.data?.detail;
+
+  if (typeof detail === "string") return detail;
+
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => {
+        if (typeof item === "string") return item;
+        if (item?.msg) return item.msg;
+        return JSON.stringify(item);
+      })
+      .join(" | ");
+  }
+
+  if (detail && typeof detail === "object") {
+    if (detail.msg) return detail.msg;
+    return JSON.stringify(detail);
+  }
+
+  return "خطا در ثبت بودجه";
+};
 
 export default function Budgets() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [categories, setCategories] = useState([]);
-  const [budgets, setBudgets] = useState([]);
-  const [editingBudget, setEditingBudget] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [budget, setBudget] = useState(null);
 
-  const loadData = async () => {
+  const [shYear, setShYear] = useState(1403);
+  const [shMonth, setShMonth] = useState(2);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  const selectedMonth = buildShamsiMonth(shYear, shMonth);
+
+  const loadData = async (month) => {
     setLoading(true);
+    setError("");
 
     try {
-      const [profile, categoryList, budgetList] = await Promise.all([
+      const [profile, categoryList, monthlyBudget] = await Promise.all([
         getCurrentUser().catch(() => null),
         getCategories().catch(() => []),
-        getBudgets().catch(() => []),
+        getMonthlyBudget(month).catch((err) => {
+          if (err.response?.status === 404) return null;
+          throw err;
+        }),
       ]);
 
       setUser(profile);
       setCategories(categoryList);
-      setBudgets(budgetList);
+      setBudget(monthlyBudget);
+    } catch (err) {
+      console.error("Load Error:", err);
+      setError("خطا در بارگذاری اطلاعات از سرور");
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(selectedMonth);
+  }, [selectedMonth]);
 
-  const handleSubmit = async (payload) => {
-    if (editingBudget) {
-      await updateBudget(editingBudget.id, payload);
-      setEditingBudget(null);
-    } else {
-      await createBudget(payload);
+  const handleSubmit = async (payload, isEdit) => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const finalPayload = {
+        ...payload,
+        month: selectedMonth,
+      };
+
+      if (isEdit && budget?.id) {
+        await updateMonthlyBudget(budget.id, finalPayload);
+      } else {
+        await createMonthlyBudget(finalPayload);
+      }
+
+      await loadData(selectedMonth);
+    } catch (err) {
+      setError(normalizeErrorMessage(err));
+    } finally {
+      setLoading(false);
     }
-
-    await loadData();
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm("آیا از حذف این بودجه مطمئن هستید؟")) return;
+    if (!window.confirm("آیا از حذف کامل بودجه این ماه اطمینان دارید؟")) return;
 
-    await deleteBudget(id);
-    await loadData();
+    try {
+      setLoading(true);
+      setError("");
+      await deleteMonthlyBudget(id);
+      await loadData(selectedMonth);
+    } catch (err) {
+      setError("خطا در حذف بودجه");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -69,24 +146,72 @@ export default function Budgets() {
       <main className="mx-auto max-w-7xl space-y-6 p-4 md:p-8">
         <Header
           title="بودجه‌بندی"
-          subtitle="درآمد ماهانه و بودجه هر دسته را مشخص کنید"
+          subtitle="مدیریت هوشمند هزینه‌ها بر اساس دسته‌بندی"
         />
+
+        <div className="rounded-3xl bg-white p-5 shadow-sm border border-gray-100 flex flex-col md:flex-row md:items-center gap-4">
+          <div className="flex items-center gap-3">
+            <span className="text-sm font-bold text-gray-500">
+              انتخاب دوره:
+            </span>
+
+            <select
+              value={shMonth}
+              onChange={(e) => setShMonth(Number(e.target.value))}
+              className="rounded-xl border-none bg-gray-100 px-4 py-2 font-bold text-emerald-700 outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {months.map((m, i) => (
+                <option key={i} value={i + 1}>
+                  {m}
+                </option>
+              ))}
+            </select>
+
+            <select
+              value={shYear}
+              onChange={(e) => setShYear(Number(e.target.value))}
+              className="rounded-xl border-none bg-gray-100 px-4 py-2 font-bold text-emerald-700 outline-none focus:ring-2 focus:ring-emerald-500"
+            >
+              {years.map((y) => (
+                <option key={y} value={y}>
+                  {y}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-2 bg-emerald-50 px-4 py-2 rounded-2xl border border-emerald-100 mr-auto">
+            <span className="text-emerald-600 text-sm font-bold">
+              وضعیت فعلی:
+            </span>
+            <span className="text-emerald-800 font-black">
+              {months[shMonth - 1]} {shYear}
+            </span>
+          </div>
+        </div>
+
+        {error ? (
+          <div className="p-4 bg-red-50 text-red-600 rounded-2xl border border-red-100 font-medium text-sm">
+            {String(error)}
+          </div>
+        ) : null}
 
         <BudgetForm
           categories={categories}
-          initialValues={editingBudget}
+          selectedMonth={selectedMonth}
+          existingBudget={budget}
           onSubmit={handleSubmit}
-          onCancel={editingBudget ? () => setEditingBudget(null) : null}
+          loading={loading}
         />
 
         {loading ? (
-          <div className="rounded-3xl bg-white p-10 text-center font-bold text-gray-500 shadow-sm">
-            در حال دریافت بودجه‌ها...
+          <div className="text-center p-10 text-gray-400 font-bold animate-pulse">
+            در حال دریافت اطلاعات...
           </div>
         ) : (
           <BudgetList
-            budgets={budgets}
-            onEdit={setEditingBudget}
+            budget={budget}
+            categories={categories}
             onDelete={handleDelete}
           />
         )}

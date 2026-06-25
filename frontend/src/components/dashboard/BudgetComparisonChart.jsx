@@ -1,68 +1,82 @@
 import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
+  LineChart,
+  Line,
   XAxis,
   YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  Area,
+  AreaChart,
 } from "recharts";
-
-function formatCurrency(value) {
-  return `${Number(value || 0).toLocaleString("fa-IR")} تومان`;
-}
 
 export default function BudgetComparisonChart({ data = [] }) {
   return (
-    <div className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-100">
-      <div className="mb-5">
-        <h2 className="text-lg font-black text-gray-900">
-          مقایسه بودجه و مخارج
-        </h2>
-        <p className="mt-1 text-sm text-gray-500">
-          بودجه، خرج‌شده و باقی‌مانده در ۶ ماه اخیر
-        </p>
+    <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+      <h2 className="text-lg font-black text-gray-800 mb-6">
+        مقایسه بودجه، مخارج و باقی‌مانده (۶ ماه اخیر)
+      </h2>
+      <div className="h-80 w-full">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data}>
+            <defs>
+              <linearGradient id="colorBudget" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#1e293b" stopOpacity={0.1} />
+                <stop offset="95%" stopColor="#1e293b" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke="#f0f0f0"
+            />
+            <XAxis
+              dataKey="month"
+              axisLine={false}
+              tickLine={false}
+              tick={{ fill: "#94a3b8", fontSize: 12 }}
+            />
+            <YAxis hide />
+            <Tooltip
+              contentStyle={{
+                borderRadius: "16px",
+                border: "none",
+                boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1)",
+              }}
+            />
+            <Legend iconType="circle" />
+            {/* بودجه - خط تیره */}
+            <Area
+              type="monotone"
+              dataKey="budget"
+              name="بودجه"
+              stroke="#1e293b"
+              strokeWidth={3}
+              fillOpacity={1}
+              fill="url(#colorBudget)"
+            />
+            {/* خرج شده - خط قرمز */}
+            <Area
+              type="monotone"
+              dataKey="spent"
+              name="خرج‌شده"
+              stroke="#ef4444"
+              strokeWidth={3}
+              fill="transparent"
+            />
+            {/* باقی‌مانده - خط سبز */}
+            <Area
+              type="monotone"
+              dataKey="remaining"
+              name="باقی‌مانده"
+              stroke="#2ab893"
+              strokeWidth={3}
+              fill="transparent"
+            />
+          </AreaChart>
+        </ResponsiveContainer>
       </div>
-
-      {data.length === 0 ? (
-        <div className="flex h-72 items-center justify-center rounded-2xl bg-gray-50 text-gray-400">
-          داده‌ای برای نمایش وجود ندارد.
-        </div>
-      ) : (
-        <div className="h-72">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 12 }} />
-              <YAxis
-                tickFormatter={(value) => Number(value).toLocaleString("fa-IR")}
-                tick={{ fontSize: 12 }}
-              />
-              <Tooltip formatter={(value) => formatCurrency(value)} />
-              <Legend />
-              <Bar
-                dataKey="budget"
-                name="بودجه"
-                fill="#3B82F6"
-                radius={[8, 8, 0, 0]}
-              />
-              <Bar
-                dataKey="spent"
-                name="خرج‌شده"
-                fill="#EF4444"
-                radius={[8, 8, 0, 0]}
-              />
-              <Bar
-                dataKey="remaining"
-                name="باقی‌مانده"
-                fill="#2AB893"
-                radius={[8, 8, 0, 0]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      )}
     </div>
   );
 }

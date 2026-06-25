@@ -14,7 +14,7 @@ from app.modules.users.models import User
 from app.modules.category.models import Category
 from app.modules.transactions.models import Transaction
 from app.modules.tag.models import Tag
-from app.modules.budget.models import Budget
+from app.modules.budget.models import MonthlyBudget, BudgetAllocation
 
 config = context.config
 config.set_main_option("sqlalchemy.url", settings.database_url)

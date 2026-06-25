@@ -54,4 +54,4 @@ class Category(Base):
     )
 
     transactions = relationship("Transaction", back_populates="category")
-    budgets = relationship("Budget", back_populates="category")
+    budget_allocations = relationship("BudgetAllocation", back_populates="category")

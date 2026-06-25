@@ -3,7 +3,7 @@ from sqlalchemy import func, case
 from sqlalchemy.orm import Session
 
 from app.modules.transactions.models import Transaction, TransactionType
-from app.modules.budget.models import Budget
+from app.modules.budget.models import MonthlyBudget, BudgetAllocation
 
 
 class DashboardRepository:
@@ -88,10 +88,9 @@ class DashboardRepository:
 
         return result
 
-    def get_budgets(self, user_id: int):
-
+    def get_budgets(self, user_id):
         return (
-            self.db.query(Budget)
-            .filter(Budget.user_id == user_id)
+            self.db.query(MonthlyBudget)
+            .filter(MonthlyBudget.user_id == user_id)
             .all()
         )
