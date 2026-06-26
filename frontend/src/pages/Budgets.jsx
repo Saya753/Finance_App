@@ -13,6 +13,9 @@ import {
   updateMonthlyBudget,
   deleteMonthlyBudget,
 } from "../services/budgetAPI";
+import DateObject from "react-date-object";
+import persian from "react-date-object/calendars/persian";
+import persian_fa from "react-date-object/locales/persian_fa";
 
 const months = [
   "فروردین",
@@ -63,8 +66,13 @@ export default function Budgets() {
   const [categories, setCategories] = useState([]);
   const [budget, setBudget] = useState(null);
   const [allBudgets, setAllBudgets] = useState([]);
-  const [shYear, setShYear] = useState(1403);
-  const [shMonth, setShMonth] = useState(2);
+  const [shYear, setShYear] = useState(() => {
+    return new DateObject({ calendar: persian, locale: persian_fa }).year;
+  });
+  const [shMonth, setShMonth] = useState(() => {
+    return new DateObject({ calendar: persian, locale: persian_fa }).month
+      .number;
+  });
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

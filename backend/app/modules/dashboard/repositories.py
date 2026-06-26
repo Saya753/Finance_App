@@ -3,6 +3,9 @@ from sqlalchemy.orm import Session, joinedload
 
 from app.modules.budget.models import BudgetAllocation, MonthlyBudget
 from app.modules.transactions.models import Transaction, TransactionType
+from decimal import Decimal
+from types import SimpleNamespace
+import jdatetime
 
 
 class DashboardRepository:
@@ -129,25 +132,34 @@ class DashboardRepository:
         )
 
     def get_budget_totals_for_month_keys(self, user_id: int, month_keys: list[str]):
-        """
-        جمع کل بودجه برای ماه‌های مشخص‌شده
-        خروجی:
-        month, total_budget
-        """
         if not month_keys:
             return []
 
-        return (
-            self.db.query(
-                MonthlyBudget.month.label("month"),
-                func.coalesce(func.sum(BudgetAllocation.amount), 0).label("total_budget"),
-            )
-            .join(BudgetAllocation, BudgetAllocation.budget_id == MonthlyBudget.id)
-            .filter(
-                MonthlyBudget.user_id == user_id,
-                MonthlyBudget.month.in_(month_keys),
-            )
-            .group_by(MonthlyBudget.month)
-            .order_by(MonthlyBudget.month)
+        requested_months = set(month_keys)
+        totals_by_iso_month = {}
+
+        rows = (
+            self.db.query(MonthlyBudget.month, MonthlyBudget.total_amount)
+            .filter(MonthlyBudget.user_id == user_id)
             .all()
         )
+
+        for row in rows:
+            try:
+                year, month = map(int, row.month.split("-"))
+                gregorian_date = jdatetime.date(year, month, 1).togregorian()
+                iso_month = f"{gregorian_date.year:04d}-{gregorian_date.month:02d}"
+            except Exception:
+                iso_month = row.month
+
+            if iso_month in requested_months:
+                totals_by_iso_month[iso_month] = (
+                    totals_by_iso_month.get(iso_month, Decimal("0"))
+                    + (row.total_amount or Decimal("0"))
+                )
+
+        return [
+            SimpleNamespace(month=month, total_budget=totals_by_iso_month[month])
+            for month in month_keys
+            if month in totals_by_iso_month
+        ]

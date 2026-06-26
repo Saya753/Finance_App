@@ -49,7 +49,6 @@ const isoToJalaliMonthKey = (isoDate) => {
 
 const formatJalaliMonthLabel = (monthKey) => {
   const [year, month] = monthKey.split("-").map(Number);
-
   const monthNames = [
     "فروردین",
     "اردیبهشت",
@@ -145,6 +144,22 @@ const getLastGregorianMonthKeys = (count = 6, transactions = []) => {
   }
 
   return months;
+};
+
+const jalaliToIsoMonthKey = (jalaliMonthKey) => {
+  if (!jalaliMonthKey) return null;
+
+  const [year, month] = jalaliMonthKey.split("-").map(Number);
+
+  const date = new DateObject({
+    year,
+    month,
+    day: 1,
+    calendar: persian,
+    locale: persian_fa,
+  }).convert(gregorian, gregorian_en);
+
+  return `${date.year}-${String(date.month.number).padStart(2, "0")}`;
 };
 
 export default function Dashboard() {
@@ -257,6 +272,77 @@ export default function Dashboard() {
     return monthKeys.map((monthKey) => trendsMap[monthKey]);
   }, [data.recent_transactions]);
 
+  const computedBudgetComparison = useMemo(() => {
+    const budgetList = data.budgets || data.budget_comparison || [];
+    const transactions = data.recent_transactions || [];
+    const monthKeys = getLastJalaliMonthKeys(6, transactions);
+
+    const comparisonMap = monthKeys.reduce((acc, monthKey) => {
+      // ۱. تبدیل شمسی به میلادی
+      const isoMonthKey = jalaliToIsoMonthKey(monthKey);
+
+      // ۲. پیدا کردن بودجه با منطق منعطف‌تر
+      const foundBudget = budgetList.find((b) => {
+        const bMonth = String(b.month || b.date || "");
+
+        // اگر ماه در بک‌اندر به صورت کامل (2026-06) باشد یا بخشی از آن باشد
+        // همچنین حذف فاصله‌های احتمالی
+        return (
+          bMonth.trim().includes(isoMonthKey) ||
+          isoMonthKey.includes(bMonth.trim())
+        );
+      });
+
+      // ۳. لاگ کمکی برای دیدن اینکه چرا پیدا نمی‌شود (فقط در زمان توسعه)
+      if (monthKey === "1405-04" || monthKey === "1405-03") {
+        console.log(
+          `Checking ${monthKey}: converted to ${isoMonthKey}. Found?`,
+          foundBudget,
+        );
+      }
+
+      const budgetAmount = foundBudget
+        ? Number(
+            foundBudget.total_amount ??
+              foundBudget.amount ??
+              foundBudget.budget_limit ??
+              foundBudget.limit ??
+              foundBudget.budget ??
+              0,
+          )
+        : 0;
+
+      acc[monthKey] = {
+        month: monthKey,
+        label: formatJalaliMonthLabel(monthKey),
+        budget: budgetAmount,
+        spent: 0,
+        remaining: budgetAmount,
+      };
+      return acc;
+    }, {});
+
+    // محاسبه مخارج (بدون تغییر)
+    transactions.forEach((transaction) => {
+      const isoDate = parseTransactionDate(transaction);
+      if (!isoDate) return;
+      const monthKey = isoToJalaliMonthKey(isoDate);
+      if (!monthKey || !comparisonMap[monthKey]) return;
+
+      const isExpense =
+        !transaction.type ||
+        transaction.type === "expense" ||
+        transaction.type === "هزینه";
+      if (!isExpense) return;
+
+      comparisonMap[monthKey].spent += Number(transaction.amount || 0);
+      comparisonMap[monthKey].remaining =
+        comparisonMap[monthKey].budget - comparisonMap[monthKey].spent;
+    });
+
+    return monthKeys.map((monthKey) => comparisonMap[monthKey]);
+  }, [data.recent_transactions, data.budgets, data.budget_comparison]);
+
   return (
     <div className="min-h-screen bg-[#F6F8FA]" dir="rtl">
       <Navbar user={user} onMenuClick={() => setSidebarOpen(true)} />
@@ -280,7 +366,7 @@ export default function Dashboard() {
 
             <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
               <MonthlyExpenseChart data={computedMonthlyTrends} />
-              <BudgetComparisonChart data={data.budget_comparison} />
+              <BudgetComparisonChart data={computedBudgetComparison} />
             </div>
 
             <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">

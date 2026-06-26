@@ -1,3 +1,4 @@
+import { useMemo } from "react"; // اضافه شدن این خط برای رفع خطای صفحه سفید
 import {
   XAxis,
   YAxis,
@@ -13,17 +14,17 @@ function formatCurrency(value) {
   return `${Number(value || 0).toLocaleString("fa-IR")} تومان`;
 }
 
-function formatMonth(monthKey) {
-  if (!monthKey) return "";
-  const [year, month] = String(monthKey).split("-");
-  return year && month ? `${year}/${month}` : monthKey;
-}
-
 export default function BudgetComparisonChart({ data = [] }) {
-  const chartData = data.map((item) => ({
-    ...item,
-    month_label: formatMonth(item.month),
-  }));
+  // بهینه‌سازی داده‌ها برای نمودار
+  const chartData = useMemo(() => {
+    return data.map((item) => ({
+      ...item,
+      budget: Number(item.budget || 0),
+      spent: Number(item.spent || 0),
+      remaining: Number(item.remaining || 0),
+      month_label: item.label || item.month,
+    }));
+  }, [data]);
 
   return (
     <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
@@ -36,9 +37,12 @@ export default function BudgetComparisonChart({ data = [] }) {
           داده‌ای برای نمایش نمودار وجود ندارد.
         </div>
       ) : (
-        <div className="h-80 w-full">
+        <div className="h-80 w-full" dir="rtl">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
+            <AreaChart
+              data={chartData}
+              margin={{ top: 10, right: 30, left: 10, bottom: 0 }}
+            >
               <defs>
                 <linearGradient id="colorBudget" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#1e293b" stopOpacity={0.1} />
@@ -51,22 +55,29 @@ export default function BudgetComparisonChart({ data = [] }) {
                 vertical={false}
                 stroke="#f0f0f0"
               />
+
               <XAxis
                 dataKey="month_label"
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: "#94a3b8", fontSize: 12 }}
+                reversed={false} // در حالت dir=rtl نیازی به برعکس کردن نیست
+                interval={0}
+                tick={{ fill: "#94a3b8", fontSize: 11, fontWeight: "bold" }}
               />
-              <YAxis hide />
+
+              <YAxis hide domain={[0, "auto"]} />
+
               <Tooltip
                 contentStyle={{
                   borderRadius: "16px",
                   border: "none",
                   boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1)",
+                  textAlign: "right",
                 }}
                 formatter={(value, name) => [formatCurrency(value), name]}
               />
-              <Legend iconType="circle" />
+
+              <Legend iconType="circle" wrapperStyle={{ paddingTop: "20px" }} />
 
               <Area
                 type="monotone"
