@@ -1,35 +1,56 @@
-import { useState, useEffect } from "react";
-import { getDashboardData } from "./api"; // مسیر فایل api.js شما
-import SummaryCards from "./SummaryCards";
-// سایر ایمپورت‌ها (نمودارها و ...)
+const cards = [
+  {
+    key: "total_budget",
+    label: "بودجه تعیین‌شده",
+    icon: "🎯",
+    color: "bg-blue-50 text-blue-600",
+  },
+  {
+    key: "total_spent",
+    label: "مخارج",
+    icon: "💳",
+    color: "bg-red-50 text-red-600",
+  },
+  {
+    key: "remaining_balance",
+    label: "باقی‌مانده",
+    icon: "📌",
+    color: "bg-amber-50 text-amber-600",
+  },
+];
 
-export default function Dashboard() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
+function formatCurrency(value) {
+  const isNegative = value < 0;
+  const absValue = Math.abs(value);
+  const formatted = `${Number(absValue).toLocaleString("fa-IR")} تومان`;
+  return isNegative ? `${formatted} -` : formatted;
+}
 
-  useEffect(() => {
-    async function fetchData() {
-      setLoading(true);
-      const result = await getDashboardData();
-      setData(result);
-      setLoading(false);
-    }
-    fetchData();
-  }, []);
-
-  if (loading) return <div>در حال بارگذاری داشبورد...</div>;
-
+export default function SummaryCards({ summary = {} }) {
   return (
-    <div className="space-y-6 p-6">
-      <h1 className="text-2xl font-bold">داشبورد مالی</h1>
+    <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      {cards.map((card) => (
+        <div
+          key={card.key}
+          className="rounded-3xl bg-white p-5 shadow-sm ring-1 ring-gray-100"
+        >
+          <div className="mb-5 flex items-center justify-between">
+            <div
+              className={`flex h-12 w-12 items-center justify-center rounded-2xl text-xl ${card.color}`}
+            >
+              {card.icon}
+            </div>
 
-      {/* استفاده از کامپوننت SummaryCards */}
-      <SummaryCards summary={data.summary} />
+            <span className="text-sm font-bold text-gray-400">
+              {card.label}
+            </span>
+          </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* اینجا نمودارهای دیگر را قرار دهید */}
-        {/* مثلا: <MonthlyTrendChart data={data.monthly_trends} /> */}
-      </div>
-    </div>
+          <p className="text-2xl font-black text-gray-900">
+            {formatCurrency(summary[card.key])}
+          </p>
+        </div>
+      ))}
+    </section>
   );
 }

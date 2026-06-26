@@ -1,19 +1,21 @@
-from decimal import Decimal
 from datetime import date
-from typing import List, Optional
-from pydantic import BaseModel
+from decimal import Decimal
+from typing import Optional
 
-# --- مدل‌های پایه برای داشبورد ---
+from pydantic import BaseModel, ConfigDict
+
 
 class DashboardSummary(BaseModel):
     total_budget: Decimal
     total_spent: Decimal
     remaining_balance: Decimal
 
+
 class MonthlyTrendItem(BaseModel):
-    month: str  # مثال: "تیر"
-    income: Decimal # اگر نیاز داشتید
+    month: str
+    income: Decimal
     expense: Decimal
+
 
 class BudgetComparisonItem(BaseModel):
     month: str
@@ -21,38 +23,42 @@ class BudgetComparisonItem(BaseModel):
     spent: Decimal
     remaining: Decimal
 
+
 class CategoryBudgetStatus(BaseModel):
     category_name: str
-    category_id: int
+    category_id: Optional[int]
     budgeted_amount: Decimal
     spent_amount: Decimal
     usage_percent: Decimal
     is_exceeded: bool
 
+
 class BudgetAlert(BaseModel):
     budget_id: int
-    category_id: int
+    category_id: Optional[int]
     category_name: str
     limit_amount: Decimal
     spent_amount: Decimal
     usage_percent: Decimal
     message: str
 
+
 class LastTransaction(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: int
-    title: str  # نام تراکنش اضافه شد
+    title: str
     amount: Decimal
     category_id: Optional[int]
-    category_name: Optional[str] # افزودن نام دسته‌بندی برای نمایش در لیست
+    category_name: Optional[str]
     date: date
-    type: str  # 'expense' or 'income'
+    type: str
 
-# --- مدل اصلی و نهایی داشبورد ---
 
 class DashboardResponse(BaseModel):
     summary: DashboardSummary
-    monthly_trends: List[MonthlyTrendItem]       # نمودار خطی 6 ماهه
-    budget_comparison: List[BudgetComparisonItem] # نمودار مقایسه بودجه 6 ماهه
-    category_status: List[CategoryBudgetStatus]   # نمودار دایره‌ای دسته‌بندی‌ها
-    recent_transactions: List[LastTransaction]   # ده تراکنش اخیر
-    alerts: List[BudgetAlert]                    # لیست هشدارهای فعال در بالای داشبورد
+    monthly_trends: list[MonthlyTrendItem]
+    budget_comparison: list[BudgetComparisonItem]
+    category_status: list[CategoryBudgetStatus]
+    recent_transactions: list[LastTransaction]
+    alerts: list[BudgetAlert]

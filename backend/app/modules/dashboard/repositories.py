@@ -1,60 +1,153 @@
-from datetime import datetime, date
-from sqlalchemy import func, case, and_
-from sqlalchemy.orm import Session
+from sqlalchemy import case, extract, func
+from sqlalchemy.orm import Session, joinedload
 
+from app.modules.budget.models import BudgetAllocation, MonthlyBudget
 from app.modules.transactions.models import Transaction, TransactionType
-from app.modules.budget.models import MonthlyBudget, BudgetAllocation
+
 
 class DashboardRepository:
     def __init__(self, db: Session):
         self.db = db
 
     def get_monthly_summary(self, user_id: int, month: int, year: int):
-        # مجموع تراکنش‌ها در ماه جاری
-        return self.db.query(
-            func.coalesce(func.sum(case((Transaction.type == TransactionType.income, Transaction.amount), else_=0)), 0).label("income"),
-            func.coalesce(func.sum(case((Transaction.type == TransactionType.expense, Transaction.amount), else_=0)), 0).label("expense")
-        ).filter(
-            Transaction.user_id == user_id,
-            func.extract('month', Transaction.date) == month,
-            func.extract('year', Transaction.date) == year
-        ).first()
+        return (
+            self.db.query(
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Transaction.type == TransactionType.income, Transaction.amount),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("income"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Transaction.type == TransactionType.expense, Transaction.amount),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("expense"),
+            )
+            .filter(
+                Transaction.user_id == user_id,
+                extract("month", Transaction.date) == month,
+                extract("year", Transaction.date) == year,
+            )
+            .first()
+        )
 
     def get_last_transactions(self, user_id: int, limit: int = 10):
-        return self.db.query(Transaction).filter(
-            Transaction.user_id == user_id
-        ).order_by(Transaction.date.desc()).limit(limit).all()
+        return (
+            self.db.query(Transaction)
+            .options(joinedload(Transaction.category))
+            .filter(Transaction.user_id == user_id)
+            .order_by(Transaction.date.desc(), Transaction.id.desc())
+            .limit(limit)
+            .all()
+        )
 
-    def get_monthly_trend(self, user_id: int, months_back: int = 6):
-        # فیلتر کردن برای ۶ ماه اخیر
-        start_date = datetime.now().replace(day=1) # ساده‌سازی برای مثال
-        return self.db.query(
-            func.strftime("%Y-%m", Transaction.date).label("month"),
-            func.sum(case((Transaction.type == TransactionType.income, Transaction.amount), else_=0)).label("income"),
-            func.sum(case((Transaction.type == TransactionType.expense, Transaction.amount), else_=0)).label("expense")
-        ).filter(
-            Transaction.user_id == user_id,
-            Transaction.date >= func.date('now', f'-{months_back} months')
-        ).group_by("month").order_by("month").all()
+    def get_monthly_trend(self, user_id: int, start_year: int, start_month: int):
+        """
+        جمع تراکنش‌های ماهانه از بازه‌ی مشخص‌شده تا اکنون
+        """
+        return (
+            self.db.query(
+                extract("year", Transaction.date).label("year"),
+                extract("month", Transaction.date).label("month"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Transaction.type == TransactionType.income, Transaction.amount),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("income"),
+                func.coalesce(
+                    func.sum(
+                        case(
+                            (Transaction.type == TransactionType.expense, Transaction.amount),
+                            else_=0,
+                        )
+                    ),
+                    0,
+                ).label("expense"),
+            )
+            .filter(
+                Transaction.user_id == user_id,
+                (
+                    (extract("year", Transaction.date) > start_year)
+                    | (
+                        (extract("year", Transaction.date) == start_year)
+                        & (extract("month", Transaction.date) >= start_month)
+                    )
+                ),
+            )
+            .group_by(
+                extract("year", Transaction.date),
+                extract("month", Transaction.date),
+            )
+            .order_by(
+                extract("year", Transaction.date),
+                extract("month", Transaction.date),
+            )
+            .all()
+        )
 
-    def get_current_month_budget_allocations(self, user_id: int, month: int, year: int):
-        # گرفتن بودجه‌بندی‌های اختصاص یافته برای ماه جاری
-        return self.db.query(BudgetAllocation, MonthlyBudget.id).join(
-            MonthlyBudget, BudgetAllocation.budget_id == MonthlyBudget.id
-        ).filter(
-            MonthlyBudget.user_id == user_id,
-            MonthlyBudget.month == month,
-            MonthlyBudget.year == year
-        ).all()
+    def get_current_month_budget_allocations(self, user_id: int, month_key: str):
+        """
+        month_key format => YYYY-MM
+        """
+        return (
+            self.db.query(BudgetAllocation, MonthlyBudget.id)
+            .join(MonthlyBudget, BudgetAllocation.budget_id == MonthlyBudget.id)
+            .options(joinedload(BudgetAllocation.category))
+            .filter(
+                MonthlyBudget.user_id == user_id,
+                MonthlyBudget.month == month_key,
+            )
+            .all()
+        )
 
     def get_category_spending_in_month(self, user_id: int, month: int, year: int):
-        # خرج‌کرد هر دسته در ماه جاری برای مقایسه با بودجه
-        return self.db.query(
-            Transaction.category_id,
-            func.sum(Transaction.amount).label("total")
-        ).filter(
-            Transaction.user_id == user_id,
-            Transaction.type == TransactionType.expense,
-            func.extract('month', Transaction.date) == month,
-            func.extract('year', Transaction.date) == year
-        ).group_by(Transaction.category_id).all()
+        return (
+            self.db.query(
+                Transaction.category_id.label("category_id"),
+                func.coalesce(func.sum(Transaction.amount), 0).label("total"),
+            )
+            .filter(
+                Transaction.user_id == user_id,
+                Transaction.type == TransactionType.expense,
+                extract("month", Transaction.date) == month,
+                extract("year", Transaction.date) == year,
+            )
+            .group_by(Transaction.category_id)
+            .all()
+        )
+
+    def get_budget_totals_for_month_keys(self, user_id: int, month_keys: list[str]):
+        """
+        جمع کل بودجه برای ماه‌های مشخص‌شده
+        خروجی:
+        month, total_budget
+        """
+        if not month_keys:
+            return []
+
+        return (
+            self.db.query(
+                MonthlyBudget.month.label("month"),
+                func.coalesce(func.sum(BudgetAllocation.amount), 0).label("total_budget"),
+            )
+            .join(BudgetAllocation, BudgetAllocation.budget_id == MonthlyBudget.id)
+            .filter(
+                MonthlyBudget.user_id == user_id,
+                MonthlyBudget.month.in_(month_keys),
+            )
+            .group_by(MonthlyBudget.month)
+            .order_by(MonthlyBudget.month)
+            .all()
+        )

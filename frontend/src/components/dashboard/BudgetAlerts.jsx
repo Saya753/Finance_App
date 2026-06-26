@@ -19,18 +19,17 @@ export default function BudgetAlerts({ alerts = [] }) {
       ) : (
         <div className="space-y-3">
           {alerts.map((alert, index) => {
-            // محاسبه اضافه‌خرج در اینجا
             const overAmount = Math.max(
               0,
-              alert.spent_amount - alert.limit_amount,
+              Number(alert.spent_amount || 0) - Number(alert.limit_amount || 0),
             );
 
             return (
               <div
-                key={`${alert.category_id}-${index}`}
+                key={`${alert.budget_id ?? "budget"}-${alert.category_id ?? index}`}
                 className="rounded-2xl border border-red-100 bg-red-50 p-4"
               >
-                <div className="mb-2 flex items-center justify-between">
+                <div className="mb-2 flex items-center justify-between gap-3">
                   <h3 className="font-black text-red-700">
                     ⚠️ {alert.category_name}
                   </h3>
@@ -39,7 +38,10 @@ export default function BudgetAlerts({ alerts = [] }) {
                   </span>
                 </div>
 
-                <p className="text-sm text-red-700">{alert.message}</p>
+                <p className="text-sm text-red-700">
+                  {alert.message ||
+                    `بودجه دسته ${alert.category_name} رد شده است.`}
+                </p>
 
                 <div className="mt-3 grid grid-cols-2 gap-2 text-xs text-red-700">
                   <span>بودجه: {formatCurrency(alert.limit_amount)}</span>
