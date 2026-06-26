@@ -27,7 +27,7 @@ export default function BudgetComparisonChart({ data = [] }) {
   }, [data]);
 
   return (
-    <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100">
+    <div className="rounded-3xl bg-white p-6 shadow-sm border border-gray-100 w-full min-w-0">
       <h2 className="text-lg font-black text-gray-800 mb-6">
         مقایسه بودجه، مخارج و باقی‌مانده
       </h2>
@@ -37,75 +37,88 @@ export default function BudgetComparisonChart({ data = [] }) {
           داده‌ای برای نمایش نمودار وجود ندارد.
         </div>
       ) : (
-        <div className="h-80 w-full" dir="rtl">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart
-              data={chartData}
-              margin={{ top: 10, right: 30, left: 10, bottom: 0 }}
+        <div className="w-full min-w-0 overflow-hidden" style={{ height: 320 }}>
+          <div
+            className="w-full min-w-0 overflow-hidden"
+            style={{ height: 320 }}
+          >
+            <ResponsiveContainer
+              width="99%"
+              height={320}
+              minWidth={0}
+              minHeight={320}
             >
-              <defs>
-                <linearGradient id="colorBudget" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#1e293b" stopOpacity={0.1} />
-                  <stop offset="95%" stopColor="#1e293b" stopOpacity={0} />
-                </linearGradient>
-              </defs>
+              <AreaChart
+                data={chartData}
+                margin={{ top: 10, right: 10, left: 10, bottom: 10 }}
+              >
+                <defs>
+                  <linearGradient id="colorBudget" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#1e293b" stopOpacity={0.12} />
+                    <stop offset="95%" stopColor="#1e293b" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
 
-              <CartesianGrid
-                strokeDasharray="3 3"
-                vertical={false}
-                stroke="#f0f0f0"
-              />
+                <CartesianGrid
+                  strokeDasharray="3 3"
+                  vertical={false}
+                  stroke="#f1f5f9"
+                />
 
-              <XAxis
-                dataKey="month_label"
-                axisLine={false}
-                tickLine={false}
-                reversed={false} // در حالت dir=rtl نیازی به برعکس کردن نیست
-                interval={0}
-                tick={{ fill: "#94a3b8", fontSize: 11, fontWeight: "bold" }}
-              />
+                <XAxis
+                  dataKey="month_label"
+                  axisLine={false}
+                  tickLine={false}
+                  interval={0}
+                  minTickGap={20}
+                  tick={{ fill: "#94a3b8", fontSize: 11, fontWeight: 700 }}
+                />
 
-              <YAxis hide domain={[0, "auto"]} />
+                <YAxis hide domain={["dataMin", "dataMax"]} />
 
-              <Tooltip
-                contentStyle={{
-                  borderRadius: "16px",
-                  border: "none",
-                  boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1)",
-                  textAlign: "right",
-                }}
-                formatter={(value, name) => [formatCurrency(value), name]}
-              />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: "16px",
+                    border: "none",
+                    boxShadow: "0 10px 15px -3px rgba(0,0,0,0.1)",
+                    textAlign: "right",
+                  }}
+                  formatter={(value, name) => [formatCurrency(value), name]}
+                />
 
-              <Legend iconType="circle" wrapperStyle={{ paddingTop: "20px" }} />
+                <Legend
+                  iconType="circle"
+                  wrapperStyle={{ paddingTop: "20px" }}
+                />
 
-              <Area
-                type="monotone"
-                dataKey="budget"
-                name="بودجه"
-                stroke="#1e293b"
-                strokeWidth={3}
-                fillOpacity={1}
-                fill="url(#colorBudget)"
-              />
-              <Area
-                type="monotone"
-                dataKey="spent"
-                name="خرج‌شده"
-                stroke="#ef4444"
-                strokeWidth={3}
-                fill="transparent"
-              />
-              <Area
-                type="monotone"
-                dataKey="remaining"
-                name="باقی‌مانده"
-                stroke="#2ab893"
-                strokeWidth={3}
-                fill="transparent"
-              />
-            </AreaChart>
-          </ResponsiveContainer>
+                <Area
+                  type="monotone"
+                  dataKey="budget"
+                  name="بودجه"
+                  stroke="#1e293b"
+                  strokeWidth={3}
+                  fillOpacity={1}
+                  fill="url(#colorBudget)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="spent"
+                  name="خرج‌شده"
+                  stroke="#ef4444"
+                  strokeWidth={3}
+                  fill="transparent"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="remaining"
+                  name="باقی‌مانده"
+                  stroke="#2ab893"
+                  strokeWidth={3}
+                  fill="transparent"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
         </div>
       )}
     </div>
