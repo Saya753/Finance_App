@@ -343,6 +343,108 @@ export default function Dashboard() {
     return monthKeys.map((monthKey) => comparisonMap[monthKey]);
   }, [data.recent_transactions, data.budgets, data.budget_comparison]);
 
+  const computedCategoryStatus = useMemo(() => {
+    const transactions = data.recent_transactions || [];
+    const monthKeys = getLastJalaliMonthKeys(1, transactions);
+    const currentMonthKey = monthKeys[0];
+    const currentIsoMonthKey = jalaliToIsoMonthKey(currentMonthKey); // تبدیل به میلادی: مثلاً "2026-06"
+
+    // ۱. پیدا کردن بودجه کل ماه جاری از لیست بودجه‌ها
+    const budgetList = data.budgets || data.budget_comparison || [];
+    const currentBudget = budgetList.find((b) => {
+      const bMonth = String(b.month || b.date || "");
+      return (
+        bMonth.trim().includes(currentIsoMonthKey) ||
+        currentIsoMonthKey.includes(bMonth.trim())
+      );
+    });
+
+    // ۲. استخراج تخصیص‌های بودجه (allocations) برای دسته‌بندی‌ها در ماه جاری
+    const allocations = currentBudget?.allocations || [];
+
+    if (budgetList.length > 0 && allocations.length === 0) {
+      console.warn(
+        `[دقت کنید] بودجه ماه جاری (${currentIsoMonthKey}) یافت شد، اما لیست تخصیص دسته‌ها (allocations) همراه آن فرستاده نشده است!`,
+        currentBudget,
+      );
+    }
+
+    // تبدیل لیست تخصیص‌ها به یک نقشه (Map) برای دسترسی سریع‌تر
+    const allocationMap = {};
+    allocations.forEach((alloc) => {
+      allocationMap[String(alloc.category_id)] = Number(alloc.amount || 0);
+    });
+
+    // ۳. ایجاد نقشه دسته‌بندی‌ها با بودجه‌های واقعی تخصیص‌یافته
+    const statsMap = {};
+    categories.forEach((cat) => {
+      const budgetLimit = allocationMap[String(cat.id)] || 0;
+
+      statsMap[String(cat.id)] = {
+        category_id: cat.id,
+        category_name: cat.name,
+        color: cat.color || "#CBD5E1",
+        spent_amount: 0,
+        budget_limit: budgetLimit,
+      };
+    });
+
+    // ۴. محاسبه مجموع مخارج ماه جاری برای هر دسته
+    transactions.forEach((t) => {
+      const isoDate = parseTransactionDate(t);
+      if (!isoDate || isoToJalaliMonthKey(isoDate) !== currentMonthKey) return;
+
+      const isExpense = !t.type || t.type === "expense" || t.type === "هزینه";
+      if (!isExpense) return;
+
+      const catId = String(t.category_id);
+      if (statsMap[catId]) {
+        statsMap[catId].spent_amount += Number(t.amount || 0);
+      }
+    });
+
+    // ۵. محاسبه درصد نهایی و وضعیت عبور از بودجه
+    return Object.values(statsMap)
+      .map((item) => {
+        const spent = item.spent_amount;
+        const limit = item.budget_limit;
+
+        let usage = 0;
+        if (limit > 0) {
+          usage = (spent / limit) * 100;
+        } else {
+          usage = spent > 0 ? 100 : 0; // اگر بودجه‌ای تعریف نشده ولی خرج شده
+        }
+
+        return {
+          ...item,
+          usage_percent: Math.round(usage),
+          // اگر بودجه تعریف شده باشد و خرج بیشتر از بودجه باشد، وضعیت قرمز می‌شود
+          is_exceeded: limit > 0 && spent > limit,
+        };
+      })
+      .filter((item) => item.spent_amount > 0 || item.budget_limit > 0)
+      .sort((a, b) => b.spent_amount - a.spent_amount);
+  }, [
+    data.recent_transactions,
+    data.budgets,
+    data.budget_comparison,
+    categories,
+  ]);
+
+  // ۶. محاسبه هشدارها بر اساس وضعیت نهایی دسته‌بندی‌ها
+  const computedBudgetAlerts = useMemo(() => {
+    return computedCategoryStatus
+      .filter((item) => item.is_exceeded)
+      .map((item) => ({
+        category_id: item.category_id,
+        category_name: item.category_name,
+        spent_amount: item.spent_amount,
+        limit_amount: item.budget_limit,
+        message: `بودجه دسته ${item.category_name} رد شده است!`,
+      }));
+  }, [computedCategoryStatus]);
+
   return (
     <div className="min-h-screen bg-[#F6F8FA]" dir="rtl">
       <Navbar user={user} onMenuClick={() => setSidebarOpen(true)} />
@@ -371,13 +473,16 @@ export default function Dashboard() {
 
             <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-2">
               <CategoryPieChart
-                data={data.category_status}
-                totalSpent={computedSummary.total_spent}
+                data={computedCategoryStatus}
+                totalSpent={computedCategoryStatus.reduce(
+                  (sum, item) => sum + item.spent_amount,
+                  0,
+                )}
                 monthName={formatJalaliMonthLabel(
-                  toGregorianMonthKey(new Date()),
+                  getLastJalaliMonthKeys(1, data.recent_transactions)[0],
                 )}
               />
-              <BudgetAlerts alerts={data.alerts} />
+              <BudgetAlerts alerts={computedBudgetAlerts} />
             </div>
 
             <RecentTransactions
